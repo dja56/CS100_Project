@@ -6,7 +6,6 @@ except ImportError as exc:
     raise SystemExit("Pygame is required. Install it with: python -m pip install pygame") from exc
 
 import main as game
-import gui_data as gd
 import cards
 import dealer
 import trainer
