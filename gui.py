@@ -49,17 +49,19 @@ class BlackjackGUI:
     def start_game(self, training):
         """Choose a mode and deal the first round."""
         self.coach = training
+        self.betting_enabled = not training
         self.mode = "Training Mode" if training else "Regular Mode"
         self.screen_name = "game"
         self.new_round()
 
     def new_round(self):
         """Deal a round after reserving a bet from the player's available chips."""
-        if self.bankroll.is_broke():
+        if self.betting_enabled and self.bankroll.is_broke():
             self.message = "Out of chips. Increase the bet only after a rebuy."
             self.finished = True
             return
-        self.bet = min(max(1, self.bet), self.bankroll.max_bet())
+        if self.betting_enabled:
+            self.bet = min(max(1, self.bet), self.bankroll.max_bet())
         self.deck, hand, self.dealer_hand = game.initialize_game()
         self.hands = [hand]
         self.stakes = [self.bet]
@@ -100,7 +102,7 @@ class BlackjackGUI:
 
     def resolve_insurance(self, take):
         self.insurance_prompt = False
-        if take and self.bankroll.chips >= self.bet * 1.5:
+        if take and (not self.betting_enabled or self.bankroll.chips >= self.bet * 1.5):
             self.insurance = self.bet / 2
         self.net = 2 * self.insurance if dealer.has_blackjack(self.dealer_hand) else -self.insurance
         p_bj = cards.is_blackjack(self.hands[0])
@@ -119,17 +121,18 @@ class BlackjackGUI:
         """Return whether the active hand is currently eligible to split."""
         return (player.can_split(self.hands[self.active], self.active == 0 and not self.split_used,
                                  not self.split_used)
-                and self.bankroll.chips >= sum(self.stakes) + self.bet)
+                and (not self.betting_enabled or self.bankroll.chips >= sum(self.stakes) + self.bet))
 
     def can_double(self):
         """Return whether the active hand is currently eligible to double down."""
         return player.can_double(self.hands[self.active], len(self.hands[self.active]) == 2
                                  and not (self.split_used and self.active == 0 and self.split_aces)
-                                 and self.bankroll.chips >= sum(self.stakes) + self.stakes[self.active])
+                                 and (not self.betting_enabled or self.bankroll.chips >= sum(self.stakes) + self.stakes[self.active]))
 
     def can_surrender(self):
         return (not self.finished and not self.insurance_prompt and len(self.hands) == 1
-                and len(self.hands[0]) == 2 and self.active == 0 and self.bankroll.chips >= self.bet)
+                and len(self.hands[0]) == 2 and self.active == 0
+                and (not self.betting_enabled or self.bankroll.chips >= self.bet))
 
     def act(self, action):
         """Apply a player action and advance the round when the hand is done."""
@@ -160,7 +163,7 @@ class BlackjackGUI:
             self.message = f"Doubled down and drew {cards.format_card(card)}."
             self.advance_hand()
         elif action == "split" and self.can_split():
-            if self.bankroll.chips < sum(self.stakes) + self.bet: return
+            if self.betting_enabled and self.bankroll.chips < sum(self.stakes) + self.bet: return
             self.split_used = True
             self.split_aces = hand[0]["rank"] == "A"
             first, second = player.split_hand(self.deck, hand)
@@ -224,7 +227,8 @@ class BlackjackGUI:
         self.stats["rounds"] += 1
         self.stats[result] += 1
         self.net = net
-        self.bankroll.settle(net)
+        if self.betting_enabled:
+            self.bankroll.settle(net)
 
     def draw_text(self, text, x, y, color=WHITE, font=None):
         """Render text at a screen position using the requested color and font."""
@@ -267,6 +271,30 @@ class BlackjackGUI:
         surf = self.font.render(label, True, INK if enabled else (220, 224, 218))
         self.screen.blit(surf, surf.get_rect(center=rect.center))
 
+    def wrap_text(self, text, font, max_width, max_lines=3):
+        """Wrap text to the available pixel width and cap the rendered lines."""
+        words = text.split()
+        lines = []
+        line = ""
+        while words:
+            word = words.pop(0)
+            candidate = f"{line} {word}".strip()
+            if font.size(candidate)[0] <= max_width:
+                line = candidate
+            else:
+                if line:
+                    lines.append(line)
+                line = word
+                if len(lines) == max_lines - 1:
+                    remaining = " ".join([line] + words)
+                    while remaining and font.size(remaining + "…")[0] > max_width:
+                        remaining = remaining[:-2].rstrip()
+                    lines.append(remaining + "…")
+                    return lines
+        if line:
+            lines.append(line)
+        return lines
+
     def draw(self):
         """Render the current home, mode selection, or blackjack table screen."""
         if self.screen_name == "home":
@@ -283,9 +311,10 @@ class BlackjackGUI:
         self.draw_text(self.mode, 600, 28, GOLD, self.small)
         self.draw_text(f"Rounds  {self.stats['rounds']}   W {self.stats['win']}   L {self.stats['lose']}   P {self.stats['push']}",
                        600, 51, WHITE, self.small)
-        self.draw_text(f"Chips: {betting.fmt(self.bankroll.chips)}    Bet: {betting.fmt(self.bet)}"
-                       + (f"    Round net: {self.net:+g}" if self.finished else ""),
-                       48, 86, GOLD, self.font)
+        if self.betting_enabled:
+            self.draw_text(f"Chips: {betting.fmt(self.bankroll.chips)}    Bet: {betting.fmt(self.bet)}"
+                           + (f"    Round net: {self.net:+g}" if self.finished else ""),
+                           48, 86, GOLD, self.font)
         self.draw_hand(self.dealer_hand, 138, "DEALER", hide_second=not self.finished)
         if len(self.hands) == 2:
             # Put split hands in separate table columns so their cards never cover each other.
@@ -299,17 +328,20 @@ class BlackjackGUI:
         pygame.draw.line(self.screen, (78, 143, 108), (40, 515), (960, 515), 2)
         self.draw_text(self.message, 48, 528, GOLD, self.font)
         if self.coach and not self.finished:
-            pygame.draw.rect(self.screen, DARK_GREEN, (40, 555, 920, 55), border_radius=8)
-            self.draw_text("COACH", 54, 563, GOLD, self.small)
-            self.draw_text(self.advice, 125, 563, WHITE, self.small)
+            pygame.draw.rect(self.screen, DARK_GREEN, (40, 552, 920, 64), border_radius=8)
+            self.draw_text("COACH", 54, 557, GOLD, self.small)
+            for line_index, line in enumerate(self.wrap_text(self.advice, self.small, 815)):
+                self.draw_text(line, 125, 554 + line_index * 19, WHITE, self.small)
         if self.insurance_prompt:
             self.draw_button("Insure", pygame.Rect(238, 625, 220, 52),
-                             self.bankroll.chips >= self.bet * 1.5, "Y")
+                             not self.betting_enabled or self.bankroll.chips >= self.bet * 1.5, "Y")
             self.draw_button("Decline", pygame.Rect(480, 625, 220, 52), True, "N")
         elif self.finished:
-            self.draw_button("Bet −", pygame.Rect(48, 625, 130, 52), self.bet > 1)
-            self.draw_button("Bet +", pygame.Rect(190, 625, 130, 52), self.bet < self.bankroll.max_bet())
-            self.draw_button("Next Round", pygame.Rect(335, 625, 240, 52), not self.bankroll.is_broke(), "N")
+            if self.betting_enabled:
+                self.draw_button("Bet −", pygame.Rect(48, 625, 130, 52), self.bet > 1)
+                self.draw_button("Bet +", pygame.Rect(190, 625, 130, 52), self.bet < self.bankroll.max_bet())
+            self.draw_button("Next Round", pygame.Rect(335, 625, 240, 52),
+                             not self.betting_enabled or not self.bankroll.is_broke(), "N")
         else:
             self.draw_button("Hit", pygame.Rect(38, 625, 140, 52), True, "H")
             self.draw_button("Stand", pygame.Rect(190, 625, 140, 52), True, "S")
@@ -392,9 +424,10 @@ class BlackjackGUI:
                             buttons = [(pygame.Rect(238, 625, 220, 52), "insure"),
                                        (pygame.Rect(480, 625, 220, 52), "decline")]
                         elif self.finished:
-                            buttons = [(pygame.Rect(48, 625, 130, 52), "bet_down"),
-                                       (pygame.Rect(190, 625, 130, 52), "bet_up"),
-                                       (pygame.Rect(335, 625, 240, 52), "next")]
+                            buttons = [(pygame.Rect(335, 625, 240, 52), "next")]
+                            if self.betting_enabled:
+                                buttons.extend([(pygame.Rect(48, 625, 130, 52), "bet_down"),
+                                                (pygame.Rect(190, 625, 130, 52), "bet_up")])
                         else:
                             buttons = [(pygame.Rect(38, 625, 140, 52), "hit"),
                                        (pygame.Rect(190, 625, 140, 52), "stand"),
