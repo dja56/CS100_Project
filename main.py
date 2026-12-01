@@ -11,14 +11,12 @@ import betting
 # - Face cards (J, Q, K) are worth 10; Aces are worth 1 or 11
 # - Dealer stands on all 17s, including soft 17
 # - You start with 100 chips and bet whole chips before each round
-# - Blackjack pays 3 to 2; other wins pay 1 to 1
 # - One split is allowed per round
 # - Split Aces receive one card each and then stand
 # - Player can double down on their first two cards (also after a split)
 # - Insurance is offered when the dealer shows an Ace (pays 2 to 1)
 # - Late surrender: give up half your bet as your first action on an unsplit hand
 # - Coach Mode can be turned on or off (type ? for a hint any time)
-# - Every decision is graded against basic strategy in the session summary
 
 
 def initialize_game():
