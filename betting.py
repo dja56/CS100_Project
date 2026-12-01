@@ -41,6 +41,7 @@ class Bankroll:
 def prompt_bet(bankroll):
     """Ask for a whole-number bet between the minimum and the player's chips."""
     max_bet = bankroll.max_bet()
+    
     while True:
         raw = input("\nChips: " + fmt(bankroll.chips) + ". Enter bet ("
                     + str(MIN_BET) + "-" + str(max_bet) + "): ").strip()

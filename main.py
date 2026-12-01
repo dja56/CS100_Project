@@ -22,8 +22,11 @@ import betting
 def initialize_game():
     """Create a deck and deal two cards to the player and dealer."""
     deck = cards.create_deck()
+
     player_hand = [deck.pop(), deck.pop()]
+
     dealer_hand = dealer.deal_dealer_hand(deck)
+
     return deck, player_hand, dealer_hand
 
 
@@ -56,12 +59,14 @@ def ask_yes_no(prompt):
 def offer_insurance(cost, coach_enabled, tracker):
     """Offer insurance against a dealer Blackjack. Returns True if taken."""
     print("\nThe dealer is showing an Ace.")
+
     if coach_enabled:
         advice, why = trainer.insurance_advice()
         print("Coach recommends:", advice)
         print(why)
 
     took = ask_yes_no("Take insurance for " + betting.fmt(cost) + " chips? (y/n): ")
+    
     tracker.record(
         "Insurance offer",
         trainer.TAKE_INSURANCE if took else trainer.DECLINE_INSURANCE,
@@ -72,8 +77,10 @@ def offer_insurance(cost, coach_enabled, tracker):
 
 def play_round(coach_enabled, bankroll, tracker):
     """Run one complete round. Returns (result, net_chips)."""
+   
     if coach_enabled:
         print("\nCoach:", trainer.bet_advice(bankroll.chips))
+
     bet = betting.prompt_bet(bankroll)
 
     deck, starting_hand, dealer_hand = initialize_game()
@@ -90,8 +97,10 @@ def play_round(coach_enabled, bankroll, tracker):
     # Insurance (only offered when the dealer shows an Ace).
     if dealer.shows_ace(dealer_hand):
         cost = bet / 2
+
         if bankroll.chips - bet >= cost:
             if offer_insurance(cost, coach_enabled, tracker):
+
                 insurance_bet = cost
         else:
             print("\nThe dealer is showing an Ace, but you don't have enough chips for insurance.")
@@ -103,20 +112,25 @@ def play_round(coach_enabled, bankroll, tracker):
     player_blackjack = cards.is_blackjack(starting_hand)
 
     if dealer.has_blackjack(dealer_hand):
+
         display.display_cards(starting_hand, dealer_hand, hide_dealer=False)
+        
         if insurance_bet:
             net += 2 * insurance_bet
             print("The dealer has Blackjack. Insurance pays 2 to 1:",
                   "+" + betting.fmt(2 * insurance_bet))
+            
         if player_blackjack:
             print("Both you and the dealer have Blackjack. Push!")
             return "push", net
+        
         net -= bet
         print("The dealer has Blackjack. You lose", betting.fmt(bet), "chips.")
         return "lose", net
 
     if dealer.shows_ten_or_ace(dealer_hand):
         print("The dealer does not have Blackjack.")
+
     if insurance_bet:
         net -= insurance_bet
         print("Insurance bet lost:", "-" + betting.fmt(insurance_bet))
@@ -163,7 +177,9 @@ def play_round(coach_enabled, bankroll, tracker):
 
             print("\nYou split your pair into two hands (each bet",
                   betting.fmt(bet) + ").")
+            
             print("Hand 1 received:", cards.format_card(first_hand[-1]))
+
             print("Hand 2 received:", cards.format_card(second_hand[-1]))
 
             if split_aces:
@@ -172,6 +188,7 @@ def play_round(coach_enabled, bankroll, tracker):
                 hand_number = 3
             else:
                 hand_number = 1
+                
             continue
 
         if result == "double":
@@ -187,32 +204,41 @@ def play_round(coach_enabled, bankroll, tracker):
 
     if active_hands:
         dealer.dealer_turn(deck, dealer_hand)
+
     else:
         print("\nAll player hands busted. Dealer does not need to draw.")
 
+
     if len(hands) == 1:
         display.display_cards(hands[0], dealer_hand, hide_dealer=False)
+
     else:
         for index, hand in enumerate(hands, start=1):
             display.display_player_hand(hand, index, bets[index - 1])
+
         display.display_dealer_hand(dealer_hand, hide_dealer=False)
         print("\nFinal results:")
 
     wins = losses = pushes = 0
 
     for index, hand in enumerate(hands, start=1):
+
         hand_bet = bets[index - 1]
         total = cards.calculate_hand(hand)[0]
         outcome = check_winner(hand, dealer_hand)
+
         if outcome == "win":
             wins += 1
             change = hand_bet
+
         elif outcome in ["lose", "bust"]:
             losses += 1
             change = -hand_bet
+
         else:
             pushes += 1
             change = 0
+
         net += change
 
         print("Hand", index, "- Total:", total, "-", outcome.upper(),
@@ -220,15 +246,19 @@ def play_round(coach_enabled, bankroll, tracker):
 
     if wins and not losses and not pushes:
         print("You won every hand!")
+
     elif losses and not wins and not pushes:
         print("You lost every hand.")
+
     else:
         print("Round complete:", wins, "win(s),", losses, "loss(es),", pushes, "push(es).")
 
     if wins > losses:
         return "win", net
+    
     if losses > wins:
         return "lose", net
+    
     return "push", net
 
 
@@ -257,8 +287,10 @@ def main():
 
         if result == "win":
             wins += 1
+
         elif result == "lose":
             losses += 1
+
         else:
             pushes += 1
 
@@ -268,9 +300,11 @@ def main():
 
         if bankroll.is_broke():
             print("You're out of chips!")
+
             if ask_yes_no("Buy in again for " + str(bankroll.starting) + " chips? (y/n): "):
                 bankroll.rebuy()
                 continue
+
             break
 
         if not play_again():

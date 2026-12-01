@@ -62,31 +62,34 @@ def play_player_hand(deck, hand, dealer_hand, hand_number, coach_enabled,
     first_action = True
 
     while True:
-        display.display_cards(hand, dealer_hand, hide_dealer=True,
-                              hand_number=hand_number, bet=bet)
+        display.display_cards(hand, dealer_hand, hide_dealer=True, hand_number=hand_number, bet=bet)
+        
         total = cards.calculate_hand(hand)[0]
 
         if total >= 21:
             if total == 21:
                 print("You have 21.")
+
             else:
                 print("You busted!")
+
             return "done"
 
         split_ok = can_split(hand, first_action, allow_split) and chips_available >= bet
+
         double_ok = can_double(hand, first_action) and chips_available >= bet
+
         surrender_ok = first_action and allow_surrender and len(hand) == 2
 
-        recommendation, explanation = trainer.coach_advice(
-            hand, dealer_hand[0], split_ok, double_ok, surrender_ok
-        )
+        recommendation, explanation = trainer.coach_advice(hand, dealer_hand[0], split_ok, double_ok, surrender_ok)
 
         if coach_enabled:
+
             print("\nCoach recommends:", recommendation)
+
             print(explanation)
 
-        action = get_player_action(split_ok, double_ok, surrender_ok,
-                                   (recommendation, explanation))
+        action = get_player_action(split_ok, double_ok, surrender_ok,(recommendation, explanation))
 
         if tracker is not None:
             tracker.record(
@@ -96,18 +99,26 @@ def play_player_hand(deck, hand, dealer_hand, hand_number, coach_enabled,
             )
 
         if action == "H":
+
             new_card = hit(deck, hand)
             print("You drew:", cards.format_card(new_card))
+
         elif action == "S":
+
             print("You stand.")
             return "done"
+        
         elif action == "D":
+
             new_card = double_down(deck, hand)
             print("You doubled down and drew:", cards.format_card(new_card))
             return "double"
+        
         elif action == "P":
+
             # The caller handles the second hand created by a split.
             return "split"
+        
         elif action == "R":
             return "surrender"
 
@@ -124,20 +135,28 @@ def get_player_action(can_split, can_double, can_surrender, hint):
         prompt = "Choose [H]it or [S]tand"
 
         if can_double:
+
             choices.append("D")
             prompt += ", [D]ouble down"
+
         if can_split:
+
             choices.append("P")
             prompt += ", s[P]lit"
+
         if can_surrender:
+
             choices.append("R")
             prompt += ", su[R]render"
 
         choice = input(prompt + " (? for a hint): ").strip().upper()
+
         if choice == "?":
+
             print("\nHint:", hint[0])
             print(hint[1])
             continue
+        
         if choice in choices:
             return choice
 

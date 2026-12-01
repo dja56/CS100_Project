@@ -33,6 +33,7 @@ def dealer_should_hit(dealer_hand):
 def dealer_turn(deck, dealer_hand):
     """Play out the dealer's hand, printing each draw."""
     print("\nDealer's turn:")
+    
     while dealer_should_hit(dealer_hand):
         new_card = deck.pop()
         dealer_hand.append(new_card)
